@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Simulación Cloud UTP · AWS</title>
+<style>
+:root{--bg:#0B1F3A;--p:#10294A;--p2:#163A63;--cy:#22B8CF;--or:#FF9900;--rd:#E24B4A;--gr:#3DDC97;--tx:#E8F0F8;--mu:#8FA6BF;--ln:#24456E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font-family:"Segoe UI",system-ui,Calibri,sans-serif;font-size:14px}
+header{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--ln);background:#0A1A32}
+header h1{font-size:18px;margin:0;font-weight:600}header .sub{color:var(--mu);font-size:12px}
+.tag{margin-left:auto;display:flex;gap:10px;align-items:center}.pill{background:var(--p2);border-radius:20px;padding:4px 12px;font-size:12px}
+main{display:grid;grid-template-columns:minmax(0,1fr) 430px;gap:12px;padding:12px}
+.panel{background:var(--p);border:1px solid var(--ln);border-radius:12px;padding:12px}
+canvas{width:100%;display:block}
+.right{display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 70px);overflow:auto;padding-right:2px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--p2);border-radius:10px;padding:8px 10px;border:1px solid transparent}
+.kpi .l{font-size:11px;color:var(--mu)}.kpi .v{font-size:22px;font-weight:600;margin-top:2px}.kpi .t{font-size:10.5px;color:var(--mu)}
+.kpi.ok{border-color:#1d7a58}.kpi.warn{border-color:#a8690a}.kpi.bad{border-color:#a03030}
+.kpi.ok .v{color:var(--gr)}.kpi.warn .v{color:var(--or)}.kpi.bad .v{color:#ff7b7a}
+h3{margin:0 0 8px;font-size:13px;color:var(--cy);font-weight:600;letter-spacing:.3px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+button{background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+button:hover{border-color:var(--cy)}button.act{background:var(--cy);color:#06223a;border-color:var(--cy);font-weight:600}
+.desc{margin-top:8px;color:var(--mu);font-size:13px;min-height:36px}
+.bar{height:8px;background:#0A1A32;border-radius:6px;overflow:hidden}.bar i{display:block;height:100%;background:var(--cy);width:0}
+.step{margin:6px 0;font-size:12px}.step .bar{margin-top:3px}
+.log{height:170px;overflow:auto;font-size:12px;line-height:1.45}
+.log div{padding:3px 0;border-bottom:1px solid #1a3558}.log .h{color:var(--mu);margin-right:6px}
+.log .warn{color:var(--or)}.log .crit{color:#ff7b7a}.log .ok{color:var(--gr)}
+pre{margin:0;font-family:Consolas,monospace;font-size:11px;color:#bfe9f1;white-space:pre-wrap;word-break:break-all}
+.aud div{padding:4px 0;border-bottom:1px solid #1a3558}
+.tabs{display:flex;gap:6px;margin-bottom:8px}.tabs button{padding:5px 10px;font-size:12px}
+.row{display:flex;justify-content:space-between;font-size:13px;margin:3px 0}.row b{font-weight:600}
+input[type=range]{accent-color:var(--cy)}label{color:var(--mu);font-size:13px}
+
+/* ================= HUD ================= */
+body{background:radial-gradient(1200px 700px at 30% -10%,#12365f 0%,#0B1F3A 45%,#060f1e 100%) fixed;font-family:"Segoe UI",Consolas,sans-serif}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:50;background:repeating-linear-gradient(0deg,rgba(34,184,207,.035) 0 1px,transparent 1px 3px);mix-blend-mode:screen}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5;background-image:linear-gradient(rgba(34,184,207,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(34,184,207,.07) 1px,transparent 1px);background-size:48px 48px;mask-image:radial-gradient(circle at 50% 40%,#000 20%,transparent 80%)}
+header,main{position:relative;z-index:2}
+.panel{position:relative;background:linear-gradient(180deg,rgba(16,41,74,.82),rgba(10,26,50,.82));border:1px solid rgba(34,184,207,.35);box-shadow:0 0 18px rgba(34,184,207,.10),inset 0 0 22px rgba(34,184,207,.05);backdrop-filter:blur(3px)}
+.panel:before,.panel:after{content:"";position:absolute;width:14px;height:14px;border:2px solid var(--cy);pointer-events:none;filter:drop-shadow(0 0 4px var(--cy))}
+.panel:before{top:-2px;left:-2px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}
+.panel:after{bottom:-2px;right:-2px;border-left:0;border-top:0;border-radius:0 0 12px 0}
+h3{text-shadow:0 0 8px rgba(34,184,207,.7);letter-spacing:1.6px;font-size:12px}
+header{background:linear-gradient(90deg,rgba(10,26,50,.95),rgba(14,48,86,.7));box-shadow:0 2px 24px rgba(34,184,207,.18)}
+header h1{letter-spacing:1px;text-shadow:0 0 12px rgba(34,184,207,.6)}
+.kpi .v{font-family:Consolas,"Courier New",monospace;text-shadow:0 0 10px currentColor}
+button.act{box-shadow:0 0 14px rgba(34,184,207,.7)}
+button{transition:.15s}button:hover{box-shadow:0 0 10px rgba(34,184,207,.5)}
+#reactor{width:46px;height:46px}
+.vtabs{display:flex;gap:6px;margin-bottom:8px}.vtabs button{flex:1;letter-spacing:1.5px;font-size:12px}
+#stage{position:relative}#gv{display:none;cursor:grab;background:radial-gradient(circle at 50% 45%,#0e2a4d,#07142a 75%);border-radius:10px;border:1px solid var(--ln)}
+#cv{border-radius:10px}
+#ginfo{display:none;position:absolute;left:12px;bottom:12px;max-width:380px;background:rgba(6,15,30,.92);border:1px solid var(--cy);border-radius:10px;padding:10px 12px;font-size:12.5px;box-shadow:0 0 18px rgba(34,184,207,.4)}
+#ginfo b{color:var(--cy);font-size:14px}#ginfo .tg{display:inline-block;background:#163A63;border-radius:10px;padding:1px 8px;margin:4px 4px 0 0;font-size:11px;color:#bfe9f1}
+#glegend{position:absolute;right:12px;top:12px;font-size:11px;color:var(--mu);background:rgba(6,15,30,.7);padding:6px 10px;border-radius:8px;line-height:1.7;display:none}
+#glegend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+/* ATLAS */
+#atlas .top{display:flex;gap:12px;align-items:center}#atlas canvas{width:74px;height:74px;flex:none}
+#atlas .nm{font-size:16px;font-weight:700;letter-spacing:3px;color:#fff;text-shadow:0 0 10px var(--cy)}#atlas .st{font-size:11px;color:var(--gr)}
+#amsgs{height:190px;overflow:auto;margin:8px 0;font-size:12.5px;line-height:1.45;scroll-behavior:smooth}
+#amsgs div{padding:5px 8px;margin:4px 0;border-left:2px solid var(--cy);background:rgba(34,184,207,.07);border-radius:0 6px 6px 0}
+#amsgs .warn{border-color:var(--or);background:rgba(255,153,0,.08)}#amsgs .crit{border-color:var(--rd);background:rgba(226,75,74,.10)}#amsgs .ok{border-color:var(--gr);background:rgba(61,220,151,.07)}
+#amsgs .yo{border-color:#8FA6BF;background:rgba(143,166,191,.10);color:#cfe0f2;text-align:right}
+#aform{display:flex;gap:6px}#aq{flex:1;background:#0A1A32;border:1px solid var(--ln);color:var(--tx);border-radius:8px;padding:8px 10px;font-family:inherit;font-size:13px}#aq:focus{outline:none;border-color:var(--cy);box-shadow:0 0 8px rgba(34,184,207,.5)}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.chips button{padding:3px 8px;font-size:11px;border-radius:12px}
+#boot{position:fixed;inset:0;z-index:100;background:#040b17;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .8s;font-family:Consolas,monospace;color:var(--cy)}
+#boot canvas{width:220px;height:220px}#boot pre{font-size:13px;line-height:1.6;min-height:120px;color:#7fe3f3;text-shadow:0 0 6px var(--cy)}#boot .t{letter-spacing:8px;font-size:26px;color:#fff;text-shadow:0 0 16px var(--cy);margin-top:6px}
+#mv{display:none;cursor:grab;border-radius:10px;border:1px solid var(--ln);background:radial-gradient(circle at 50% 30%,#10335c,#06132a 78%)}
+#mlist{display:none;position:absolute;right:12px;top:12px;width:372px;background:rgba(6,15,30,.86);border:1px solid rgba(34,184,207,.5);border-radius:10px;padding:8px 10px;font-size:12px;box-shadow:0 0 16px rgba(34,184,207,.25)}
+#mlist .t{color:var(--cy);letter-spacing:1.5px;font-size:11px;margin-bottom:4px}
+#mlist .r{display:grid;grid-template-columns:104px 52px 46px 1fr;gap:4px;white-space:nowrap;align-items:center;padding:2px 0;border-bottom:1px solid #1a3558;cursor:pointer}
+#mlist .r:hover{background:rgba(34,184,207,.10)}#mlist .bars{display:flex;gap:2px;align-items:flex-end;height:12px}#mlist .bars i{width:4px;background:#24456E;border-radius:1px}
+#mhelp{display:none;position:absolute;right:12px;bottom:10px;font-size:11px;color:var(--mu);background:rgba(6,15,30,.7);padding:4px 10px;border-radius:8px}
+#mhelp label{color:var(--cy)}
+</style></head><body>
+<header><canvas id="reactor" width="92" height="92"></canvas><div><h1>Infraestructura cloud en AWS · Gestión académica UTP</h1><div class="sub">Simulación del proyecto final de Servicios Cloud · Sede Lima Centro</div></div>
+<div class="tag"><span class="pill" id="reloj">Día 1 · 08:00:00</span><span class="pill" id="vel"></span></div></header>
+<main>
+<section>
+ <div class="panel"><div class="vtabs"><button id="v1" class="act">◈ ARQUITECTURA AWS</button><button id="v2">⬡ GRAFO DE CONOCIMIENTO</button><button id="v3">◍ MAPA 3D · SEDES</button></div>
+  <div id="stage"><canvas id="cv" width="1060" height="600"></canvas><canvas id="gv" width="1060" height="600"></canvas><canvas id="mv" width="1060" height="600"></canvas>
+  <div id="mlist"></div><div id="mhelp">Arrastra para girar · rueda para acercar · doble clic reinicia · <label><input type="checkbox" id="mauto" checked> auto-rotar</label></div>
+  <div id="glegend"></div><div id="ginfo"></div></div>
+  <div class="ctl" id="botones"></div>
+  <div class="ctl"><label><input type="checkbox" id="proto"> Protocolo de matrícula 7.4.1 (mínimo 4 instancias y umbral 50 %)</label>
+   <span style="flex:1"></span><button id="pausa">Pausar</button><label>Velocidad <input type="range" id="speed" min="1" max="12" value="3"></label><button id="reset">Reiniciar</button></div>
+  <div class="desc" id="desc"></div><div class="bar" id="progW" style="margin-top:6px"><i id="prog"></i></div></div>
+</section>
+<aside class="right">
+ <div class="panel"><h3>INDICADORES (CloudWatch)</h3><div class="kpis" id="kpis"></div></div>
+
+ <div class="panel" id="atlas"><div class="top"><canvas id="orb" width="148" height="148"></canvas><div><div class="nm">A.T.L.A.S.</div><div class="st">● IA OPERATIVA · análisis en tiempo real</div>
+  <label style="font-size:11px"><input type="checkbox" id="voz"> Voz (español)</label></div></div>
+  <div id="amsgs"></div><form id="aform"><input id="aq" autocomplete="off" placeholder="Pregúntale a ATLAS: ¿cómo funciona el Pilot Light?"><button class="act">Enviar</button></form>
+  <div class="chips" id="chips"></div></div>
+ <div class="panel"><h3>USUARIOS CONCURRENTES vs. CAPACIDAD</h3><canvas id="ch" width="400" height="170"></canvas></div>
+ <div class="panel"><h3>RECUPERACIÓN ANTE DESASTRES · PILOT LIGHT</h3><div id="dr"></div></div>
+ <div class="panel"><h3>COSTOS · NUBE vs. ON-PREMISE</h3><div id="costos"></div></div>
+ <div class="panel"><h3>SEGURIDAD · AWS WAF</h3><div id="waf"></div></div>
+ <div class="panel"><div class="tabs"><button id="t1" class="act">Alarmas y eventos</button><button id="t2">Trazabilidad JSONB</button></div>
+  <div class="log" id="log"></div><div class="log aud" id="aud" style="display:none"></div></div>
+</aside></main>
+<div id="boot"><canvas id="bootc" width="440" height="440"></canvas><div class="t">A.T.L.A.S.</div><pre id="bootp"></pre></div>
+<script>
+const ESC=[["normal","Día normal"],["matricula","Pico de matrícula 10×"],["az","Falla de zona A"],["ataque","Ataque web"],["isp","Falla ISP"],["fibra","Corte de fibra"],["dr","Desastre regional"]];
+const $=id=>document.getElementById(id);let S=null,parts=[],frame=0;
+const post=(u,b)=>fetch(u,{method:"POST",body:JSON.stringify(b||{})});
+ESC.forEach(([id,n])=>{const b=document.createElement("button");b.textContent=n;b.dataset.id=id;b.onclick=()=>post("/api/scenario",{id,protocolo:$("proto").checked});$("botones").appendChild(b)});
+$("proto").onchange=e=>post("/api/protocolo",{protocolo:e.target.checked});
+$("speed").oninput=e=>post("/api/speed",{velocidad:+e.target.value});
+$("pausa").onclick=()=>post("/api/pause",{pausa:!S.pausa});$("reset").onclick=()=>post("/api/reset");
+$("t1").onclick=()=>{$("log").style.display="";$("aud").style.display="none";$("t1").className="act";$("t2").className=""};
+$("t2").onclick=()=>{$("aud").style.display="";$("log").style.display="none";$("t2").className="act";$("t1").className=""};
+async function poll(){try{const r=await fetch("/api/state");S=await r.json();ui()}catch(e){}setTimeout(poll,120)}poll();
+
+function kpi(l,v,u,t,est){return `<div class="kpi ${est}"><div class="l">${l}</div><div class="v">${v}<span style="font-size:12px;color:var(--mu)"> ${u}</span></div><div class="t">${t}</div></div>`}
+function ui(){const s=S;
+ $("reloj").textContent=s.reloj;$("vel").textContent=s.pausa?"En pausa":"Velocidad ×"+s.velocidad;$("pausa").textContent=s.pausa?"Reanudar":"Pausar";
+ document.querySelectorAll("#botones button").forEach(b=>b.className=b.dataset.id===s.escenario.id?"act":"");
+ $("proto").checked=s.protocolo;$("desc").textContent=s.escenario.desc;
+ $("progW").style.visibility=s.escenario.progreso==null?"hidden":"visible";$("prog").style.width=((s.escenario.progreso||0)*100)+"%";
+ const c=s.cpu,e=s.errores,d=s.disponibilidad,l=s.latencia;
+ $("kpis").innerHTML=kpi("Usuarios",s.usuarios.toLocaleString("es-PE"),"","carga actual","")+
+  kpi("CPU promedio",c.toFixed(0),"%","meta ≤ 70 %",c<=70?"ok":c<=90?"warn":"bad")+
+  kpi("Instancias",s.n_inst,"/ 10","mín. "+s.min_inst+" · máx. 10",s.n_inst?"ok":"bad")+
+  kpi("Disponibilidad",d.toFixed(2),"%","meta ≥ 99.9 %",d>=99.9?"ok":d>=99?"warn":"bad")+
+  kpi("Latencia p95",l?l:"—","ms","meta ≤ 2 000 ms",!l?"bad":l<=2000?"ok":"warn")+
+  kpi("Errores 5xx",e.toFixed(1),"%","meta < 1 %",e<1?"ok":e<10?"warn":"bad");
+ // DR
+ const dr=s.dr,rp=dr.rpo_s!=null?(dr.rpo_s/60).toFixed(1)+" min":"—",rt=dr.rto_s!=null?(dr.rto_s/60).toFixed(0)+" min":"—";
+ let h=`<div class="row"><span>Estado</span><b>${{idle:"Región principal operativa",detect:"Detectando falla… ("+Math.ceil(dr.detect_left/6)+" min)",activando:"Activando Pilot Light",listo:"Servicio en us-east-1"}[dr.fase]}</b></div>`;
+ if(dr.pasos.length)dr.pasos.forEach((p,i)=>h+=`<div class="step">${i+1}. ${p.n}<div class="bar"><i style="width:${p.pct}%;background:${p.pct>=100?"var(--gr)":"var(--cy)"}"></i></div></div>`);
+ else h+=`<div class="step" style="color:var(--mu)">En espera: 4 pasos (BD, red y cómputo, S3 y secretos, DNS) · 35–50 min</div>`;
+ h+=`<div class="row"><span>RPO real (meta ≤ 15 min)</span><b style="color:${dr.rpo_s!=null&&dr.rpo_s/60<=15?"var(--gr)":"var(--tx)"}">${rp}</b></div><div class="row"><span>RTO real (meta < 120 min)</span><b style="color:${dr.rto_s!=null&&dr.rto_s/60<120?"var(--gr)":"var(--tx)"}">${rt}</b></div>`;$("dr").innerHTML=h;
+ // costos
+ const cc=s.costos.cloud,co=s.costos.onprem,ah=co>0?(1-cc/co)*100:0;
+ $("costos").innerHTML=`<div class="row"><span>Nube AWS (acumulado)</span><b style="color:var(--cy)">USD ${cc.toFixed(2)}</b></div><div class="row"><span>On-premise equivalente</span><b>USD ${co.toFixed(2)}</b></div><div class="row"><span>Ahorro en este periodo</span><b style="color:var(--gr)">${ah.toFixed(1)} %</b></div><div class="step" style="color:var(--mu)">Referencia del informe (9.6): TCO a 3 años de USD 205 662 (nube) frente a USD 387 504 (on-premise); ahorro de 46.9 % (USD 181 841). Aquí el on-premise se prorratea a ese mismo TCO.</div>`;
+ const w=s.waf;$("waf").innerHTML=`<div class="row"><span>Solicitudes permitidas</span><b>${w.permitidas.toLocaleString("es-PE")}</b></div><div class="row"><span>Solicitudes bloqueadas</span><b style="color:${w.bloqueadas?"var(--or)":"var(--tx)"}">${w.bloqueadas.toLocaleString("es-PE")}</b></div><div class="row"><span>Tráfico malicioso ahora</span><b>${w.ataque?w.ataque.toLocaleString("es-PE")+" req":"ninguno"}</b></div>`;
+ $("log").innerHTML=s.eventos.map(x=>`<div class="${x.nivel}"><span class="h">${x.hora}</span>${x.texto}</div>`).join("");
+ $("aud").innerHTML=`<div style="color:var(--mu)">${s.tx_total} transacciones auditadas (quién, cuándo, desde dónde, antes y después)</div>`+s.audit.map(a=>`<div><pre>${JSON.stringify(a)}</pre></div>`).join("");
+ chart();if(window.onState)onState(s)}
+
+function chart(){const cv=$("ch"),g=cv.getContext("2d"),W=cv.width,H=cv.height,d=S.serie;g.clearRect(0,0,W,H);if(d.length<2)return;
+ const mx=Math.max(1000,...d.map(x=>Math.max(x.u,x.cap)))*1.1;g.strokeStyle="#24456E";g.lineWidth=1;g.fillStyle="#8FA6BF";g.font="10px Segoe UI";
+ for(let i=0;i<=4;i++){const y=H-18-(H-30)*i/4;g.beginPath();g.moveTo(34,y);g.lineTo(W-6,y);g.stroke();g.fillText(Math.round(mx*i/4),2,y+3)}
+ const X=i=>34+(W-40)*i/(160-1),Y=v=>H-18-(H-30)*v/mx;
+ const line=(k,col,step)=>{g.strokeStyle=col;g.lineWidth=2;g.beginPath();d.forEach((p,i)=>{const x=X(i),y=Y(p[k]);if(step&&i){g.lineTo(x,Y(d[i-1][k]))}i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke()};
+ g.beginPath();d.forEach((p,i)=>{i?g.lineTo(X(i),Y(p.u)):g.moveTo(X(i),Y(p.u))});g.lineTo(X(d.length-1),H-18);g.lineTo(X(0),H-18);g.fillStyle="rgba(34,184,207,.18)";g.fill();
+ line("u","#22B8CF");line("cap","#FF9900",true);g.fillStyle="#22B8CF";g.fillText("● usuarios",40,12);g.fillStyle="#FF9900";g.fillText("● capacidad (instancias × 500)",100,12)}
+
+/* ------------------------------ diagrama de arquitectura ------------------------------ */
+const cv=$("cv"),g=cv.getContext("2d");
+const N={U:{x:20,y:215,w:92,h:64},R:{x:130,y:215,w:84,h:64},WAF:{x:250,y:215,w:72,h:64},ALB:{x:342,y:215,w:72,h:64}};
+const AZY={A:50,B:245};
+function rr(x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function node(n,l,sub,col,dead){g.fillStyle=dead?"#3a1a22":"#163A63";g.strokeStyle=dead?"#E24B4A":col;g.lineWidth=2;rr(n.x,n.y,n.w,n.h,10);g.fill();g.stroke();
+ g.fillStyle="#E8F0F8";g.font="600 13px Segoe UI";g.textAlign="center";g.fillText(l,n.x+n.w/2,n.y+n.h/2-(sub?2:-4));if(sub){g.fillStyle="#8FA6BF";g.font="10px Segoe UI";g.fillText(sub,n.x+n.w/2,n.y+n.h/2+14)}g.textAlign="left"}
+function slot(az,i,reg){return reg==="dr"?{x:455+i*34,y:508,w:28,h:28}:{x:455+i*58,y:AZY[az]+44,w:48,h:48}}
+function slotPos(inst){const list=S.instancias.filter(q=>q.region===inst.region&&q.az===inst.az);return slot(inst.az,list.findIndex(q=>q.id===inst.id),inst.region)}
+function center(o){return [o.x+o.w/2,o.y+o.h/2]}
+function dbNode(az){return {x:455,y:AZY[az]+112,w:300,h:36}}
+function draw(){frame++;const s=S;g.clearRect(0,0,1060,600);if(!s){requestAnimationFrame(draw);return}
+ const mainDown=!s.region_principal_ok,dr=s.region_servicio==="dr";
+ // regiones
+ g.lineWidth=2;g.setLineDash([]);g.strokeStyle=mainDown?"#E24B4A":"#24456E";g.fillStyle=mainDown?"rgba(226,75,74,.10)":"rgba(255,255,255,.02)";rr(230,22,810,425,14);g.fill();g.stroke();
+ g.fillStyle=mainDown?"#ff7b7a":"#22B8CF";g.font="600 13px Segoe UI";g.fillText("São Paulo · sa-east-1 · producción"+(mainDown?"  (FUERA DE SERVICIO)":""),246,42);
+ g.strokeStyle=dr?"#3DDC97":"#24456E";g.fillStyle=dr?"rgba(61,220,151,.07)":"rgba(255,255,255,.02)";g.setLineDash([6,5]);rr(230,462,810,128,14);g.fill();g.stroke();g.setLineDash([]);
+ g.fillStyle=dr?"#3DDC97":"#FF9900";g.font="600 13px Segoe UI";g.fillText("N. Virginia · us-east-1 · "+(dr?"producción (DR activo)":"Pilot Light (recursos mínimos)"),246,482);
+ // AZ
+ ["A","B"].forEach(az=>{const y=AZY[az],caida=s.az[az]!=="ok";g.fillStyle=caida?"rgba(226,75,74,.18)":"#10294A";g.strokeStyle=caida?"#E24B4A":"#2a5a8c";g.lineWidth=1.5;g.setLineDash([5,4]);rr(440,y,330,172,10);g.fill();g.stroke();g.setLineDash([]);
+  g.fillStyle=caida?"#ff7b7a":"#8FA6BF";g.font="11px Segoe UI";g.fillText("Zona "+az+" · app 10.20.2.0/24 · datos 10.20.3.0/24"+(caida?" · CAÍDA":""),452,y+18);
+  for(let i=0;i<5;i++){const sl=slot(az,i,"main");g.strokeStyle="#24456E";g.setLineDash([3,3]);rr(sl.x,sl.y,sl.w,sl.h,6);g.stroke();g.setLineDash([])}
+  const db=dbNode(az),prim=s.db.primaria===az,fo=s.db.estado==="failover";
+  g.fillStyle=fo&&prim?"#4a2a10":"#163A63";g.strokeStyle=fo&&prim?"#FF9900":(prim?"#3DDC97":"#22B8CF");g.lineWidth=2;rr(db.x,db.y,db.w,db.h,8);g.fill();g.stroke();
+  g.fillStyle="#E8F0F8";g.font="600 12px Segoe UI";g.fillText("RDS PostgreSQL · "+(fo&&prim?"FAILOVER…":prim?"PRIMARIA":"STANDBY (réplica síncrona)"),db.x+10,db.y+22)});
+ // instancias
+ s.instancias.forEach(q=>{const sl=slotPos(q);let col="#22B8CF",fill="#14507a";if(q.estado==="pending"){col="#FF9900";fill=(frame%30<15)?"#5a3a0a":"#3a2608"}else if(q.estado==="down"){col="#E24B4A";fill="#3a1a22"}
+  else{const k=Math.min(1,s.cpu/100);fill="rgb("+Math.round(20+k*200)+","+Math.round(120+k*20-k*70)+","+Math.round(160-k*120)+")"}
+  g.fillStyle=fill;g.strokeStyle=col;g.lineWidth=2;rr(sl.x,sl.y,sl.w,sl.h,6);g.fill();g.stroke();g.fillStyle="#fff";g.font="600 "+(sl.w>40?11:8)+"px Segoe UI";g.textAlign="center";g.fillText(q.estado==="down"?"✕":q.estado==="pending"?"…":"ECS",sl.x+sl.w/2,sl.y+sl.h/2+4);g.textAlign="left"});
+ // servicios
+ const svc=(x,y,l,sub,c)=>node({x,y,w:110,h:52},l,sub,c,false);
+ svc(800,60,"Amazon S3","documentos","#22B8CF");svc(920,60,"CloudWatch","métricas y alarmas","#22B8CF");svc(800,135,"CloudTrail","auditoría de API","#22B8CF");
+ svc(920,135,"SNS","alertas a TI","#FF9900");svc(800,210,"Secrets / KMS","cifrado AES-256","#22B8CF");svc(920,210,"NAT Gateway","1 por zona","#22B8CF");
+ g.strokeStyle="#22B8CF";g.setLineDash([6,5]);g.lineWidth=1.5;g.beginPath();g.moveTo(66,215);g.lineTo(66,233);g.lineTo(440,233);g.stroke();g.setLineDash([]);g.fillStyle="#22B8CF";g.font="10px Segoe UI";g.fillText("VPN site-to-site → admin 10.20.4.0/24",90,229);
+ node({x:800,y:300,w:230,h:60},"Application Load Balancer · WAF","",mainDown?"#E24B4A":"#22B8CF",mainDown);
+ node(N.U,"Campus UTP","+ Internet","#22B8CF");node(N.R,"Route 53","DNS global",dr?"#3DDC97":"#22B8CF");node(N.WAF,"AWS WAF","",s.waf.ataque?"#FF9900":"#22B8CF",mainDown);node(N.ALB,"ALB","2 zonas",mainDown?"#E24B4A":"#22B8CF",mainDown);
+ // DR region
+ for(let i=0;i<10;i++){const sl={x:455+i*34,y:508,w:28,h:28};g.strokeStyle="#24456E";g.setLineDash([3,3]);rr(sl.x,sl.y,sl.w,sl.h,5);g.stroke();g.setLineDash([])}
+ g.fillStyle="#8FA6BF";g.font="11px Segoe UI";g.fillText("ECS en capacidad "+(dr?"activa":"cero"),455,556);
+ node({x:800,y:500,w:110,h:52},"RDS réplica","en lectura",dr?"#3DDC97":"#FF9900",false);node({x:920,y:500,w:110,h:52},"S3 réplica","replicación",dr?"#3DDC97":"#FF9900",false);
+ g.strokeStyle="#FF9900";g.lineWidth=1.5;g.setLineDash([4,4]);g.beginPath();g.moveTo(1010,447);g.lineTo(1010,462);g.moveTo(860,447);g.lineTo(860,462);g.stroke();g.setLineDash([]);
+ g.fillStyle="#FF9900";g.font="10px Segoe UI";g.fillText("WAL / CRR",872,458);
+ if(s.dr.fase==="detect"||s.dr.fase==="activando"){g.fillStyle="#FF9900";g.font="600 12px Segoe UI";g.fillText(s.dr.fase==="detect"?"Detectando caída…":"Activando Pilot Light: paso "+(s.dr.paso+1)+" de 4",455,575)}
+ // partículas
+ const rate=Math.min(.85,s.usuarios/3200+.12);if(Math.random()<rate*(s.pausa?0:1))spawn(false);
+ if(s.waf.ataque&&Math.random()<.7)spawn(true);
+ parts=parts.filter(p=>{p.k+=p.v;if(p.k>=1){p.i++;p.k=0;if(p.i>=p.path.length-1){return false}}
+  const a=p.path[p.i],b=p.path[p.i+1],x=a[0]+(b[0]-a[0])*p.k,y=a[1]+(b[1]-a[1])*p.k;g.fillStyle=p.c;g.beginPath();g.arc(x,y,p.r,0,7);g.fill();
+  if(p.atk&&p.i===1&&p.k>.9){g.fillStyle="#FF9900";for(let q=0;q<6;q++){g.fillRect(x+Math.cos(q)*8,y+Math.sin(q)*8,2,2)}return false}return true});
+ requestAnimationFrame(draw)}
+function spawn(atk){const s=S,U=center(N.U),R=center(N.R),W=center(N.WAF),A=center(N.ALB);
+ if(atk){parts.push({path:[U,[W[0]-34,W[1]]],i:0,k:0,v:.03,c:"#E24B4A",r:3.5,atk:1});parts[parts.length-1].path=[U,[W[0]-34,W[1]-6],[W[0]-34,W[1]-6]];return}
+ const run=s.instancias.filter(q=>q.estado==="running"&&q.region===(s.region_servicio==="dr"?"dr":"main"));
+ if(s.region_servicio==="dr"){if(!run.length)return;const q=run[Math.random()*run.length|0],c=center(slotPos(q));parts.push({path:[U,R,[R[0],520],[c[0],520],c],i:0,k:0,v:.03,c:"#3DDC97",r:3});return}
+ if(!s.region_principal_ok){parts.push({path:[U,R,[A[0]-30,A[1]],[A[0]-30,A[1]]],i:0,k:0,v:.03,c:"#E24B4A",r:3,fail:1});return}
+ if(!run.length)return;const q=run[Math.random()*run.length|0],c=center(slotPos(q)),db=center(dbNode(q.az));
+ const bad=s.db.estado!=="ok";parts.push({path:[U,R,W,A,c,[c[0],db[1]]],i:0,k:0,v:.028,c:bad?"#FF9900":"#22B8CF",r:3})}
+draw();
+</script>
+<script>
+/* ================= GRAFO DE CONOCIMIENTO (estilo Obsidian) ================= */
+const GN=[
+ ["sPT","UTP Petit Thouars","sede","Edificio principal: sala de equipos con switch core L3, firewall con DPI, router de borde, appliance VPN y UPS de 4 h.","Cap. VIII.1","Barrón"],
+ ["sAR","UTP Arequipa","sede","Edificio del campus Lima Centro; red de usuarios y administrativa en su subred de 192.168.100.0/22.","Cap. VIII.1.2","Barrón"],
+ ["sJU","UTP 28 de Julio","sede","Edificio del campus Lima Centro; red de usuarios y administrativa en su subred de 192.168.100.0/22.","Cap. VIII.1.2","Barrón"],
+ ["sPA","UTP Pacífico","sede","Edificio del campus Lima Centro; red de usuarios y administrativa en su subred de 192.168.100.0/22.","Cap. VIII.1.2","Barrón"],
+ ["sHV","UTP Hernán Velarde","sede","Edificio del campus Lima Centro; red de usuarios y administrativa en su subred de 192.168.100.0/22.","Cap. VIII.1.2","Barrón"],
+ ["isp1","ISP 1 · fibra","red","Enlace primario de fibra óptica de 200 Mbps simétrico: tráfico normal de usuarios y administración.","Cap. VIII.1.3","Barrón"],
+ ["isp2","ISP 2 · respaldo","red","Enlace secundario de 100 Mbps simétrico; failover automático en menos de 30 s.","Cap. VIII.1.3","Barrón"],
+ ["route53","Route 53","red","DNS con health checks y TTL de 60 s; redirige el tráfico a us-east-1 en un desastre (paso 4 del DR).","Cap. III y VII.3","Mendoza"],
+ ["waf","AWS WAF","seg","Filtra el OWASP Top 10 y bloquea IP anómalas frente al ALB (subred 10.20.1.0/24).","Cap. V 5.1","Equipo"],
+ ["alb","Load Balancer","red","Application Load Balancer activo en las 2 zonas; hace health checks y reenruta si una zona cae.","Cap. VII.2","Mendoza"],
+ ["asg","Auto Scaling","comp","Grupo de 2 a 10 instancias: añade una con CPU > 70 % (5 min), elimina una con CPU < 30 % (15 min); enfriamiento de 300 s.","Cap. VII.1","Ávila"],
+ ["ecsA","ECS · Zona A","comp","Contenedores en EC2 t3.medium de la zona A (subred de aplicación 10.20.2.0/24).","Cap. III 3.2 y VII.1","Ávila"],
+ ["ecsB","ECS · Zona B","comp","Contenedores en EC2 t3.medium de la zona B (subred de aplicación 10.20.2.0/24).","Cap. III 3.2 y VII.1","Ávila"],
+ ["rdsP","RDS primaria","dato","PostgreSQL 15 Multi-AZ en la subred aislada 10.20.3.0/24; guarda matrículas, notas y auditoría JSONB.","Cap. IV 4.1 y VII.2","Mendoza"],
+ ["rdsS","RDS standby","dato","Réplica síncrona en la otra zona; failover automático en 60–120 s.","Cap. VII.2","Mendoza"],
+ ["s3","Amazon S3","dato","Documentos, evidencias y constancias; AES-256, versionado, bloqueo WORM y replicación a us-east-1.","Cap. IV 4.2","Equipo"],
+ ["cw","CloudWatch","mon","Métricas, dashboards y alarmas de CPU, latencia y errores 5xx.","Cap. VI y VII.4","Rojas"],
+ ["sns","SNS","mon","Notifica al equipo de TI y a la guardia 24/7 (respuesta ≤ 15 min).","Cap. VI y VII.4","Rojas"],
+ ["trail","CloudTrail","seg","Registra los cambios de configuración y llamadas a la API; complementa la auditoría JSONB (Cap. IV 4.3).","Cap. V y VI","Equipo"],
+ ["kms","Secrets / KMS","seg","Credenciales en Secrets Manager y claves de cifrado (en reposo y en tránsito).","Cap. V 5.3","Equipo"],
+ ["nat","NAT Gateway","red","Salida a Internet de las subredes de aplicación; uno por zona, sin punto único de falla.","Cap. VIII.2","Barrón"],
+ ["vpn","VPN S2S","red","2 túneles IPSec/IKEv2 (AES-256-GCM) hacia la subred de administración 10.20.4.0/24 y los sistemas legados.","Cap. VIII.3","Barrón"],
+ ["drdb","RDS réplica DR","dr","Réplica en us-east-1; paso 1 del DR: promoverla (15–25 min).","Cap. VII.3","Mendoza"],
+ ["drs3","S3 réplica DR","dr","Replicación cruzada (CRR) de documentos en us-east-1; se verifica en el paso 3.","Cap. VII.3","Mendoza"],
+ ["drecs","ECS DR","dr","Definiciones ECS y Auto Scaling con 0 instancias; paso 2 del DR: activar 2 instancias (10–15 min).","Cap. VII.3","Mendoza"],
+ ["n1","Resumen, conclusiones y recomendaciones","nota","Secciones de Anibal Alejandro: resumen ejecutivo, conclusiones y recomendaciones.","Resumen / Conclusiones","Alejandro"],
+ ["n2","Arquitectura y escalabilidad","nota","Secciones de Gabriel Ávila: arquitectura de la aplicación y escalabilidad.","Cap. II 2.3 y VII.1","Ávila"],
+ ["n3","Diseño del centro de datos","nota","Secciones de Sebastian Barrón: solución física, solución cloud en AWS y arquitectura híbrida.","Cap. VIII","Barrón"],
+ ["n4","Costo-beneficio","nota","Secciones de Beckham Juande. Ahorro de 46.9 % a 3 años (USD 181 841).","Cap. IX","Juande"],
+ ["n5","Alta disponibilidad y DR","nota","Secciones de Gabriel Mendoza: alta disponibilidad y DR. RPO ≤ 15 min, RTO < 2 h.","Cap. VII.2–7.3","Mendoza"],
+ ["n6","Continuidad operativa","nota","Secciones de Diego Rojas: protocolo de matrícula y KPI de continuidad.","Cap. VII.4","Rojas"]];
+const GL=[["sPT","sAR"],["sPT","sJU"],["sPT","sPA"],["sPT","sHV"],["sAR","sJU"],["sPA","sHV"],["sPT","isp1"],["sPT","isp2"],["isp1","route53"],["isp2","route53"],["sPT","vpn"],["n3","sPT"],["route53","waf"],["waf","alb"],["alb","ecsA"],["alb","ecsB"],["asg","ecsA"],["asg","ecsB"],["ecsA","rdsP"],["ecsB","rdsP"],
+ ["rdsP","rdsS"],["ecsA","s3"],["ecsB","s3"],["ecsA","nat"],["ecsB","nat"],["ecsA","kms"],["rdsP","trail"],["cw","asg"],["cw","sns"],["ecsA","cw"],["ecsB","cw"],["vpn","cw"],
+ ["rdsP","drdb"],["s3","drs3"],["route53","drecs"],["drdb","drecs"],
+ ["n1","n4"],["n1","n5"],["n2","asg"],["n2","ecsA"],["n3","vpn"],["n3","alb"],["n3","nat"],["n4","asg"],["n4","s3"],["n5","rdsP"],["n5","drdb"],["n5","alb"],["n6","cw"],["n6","sns"],["n6","asg"]];
+const GC={sede:"#3DDC97",red:"#22B8CF",comp:"#4D9DFF",dato:"#B28DFF",seg:"#FF6B9A",mon:"#FFC933",dr:"#FF9900",nota:"#9fb3c8"};
+const GNm={},nodes=GN.map(([id,lb,g,d,cap,al],i)=>{const a=i/GN.length*6.283;const n={id,lb,g,d,cap,al,x:530+Math.cos(a)*250,y:300+Math.sin(a)*200,vx:0,vy:0,r:g==="nota"?7:11,deg:0};GNm[id]=n;return n});
+const links=GL.map(([a,b])=>{GNm[a].deg++;GNm[b].deg++;return {a:GNm[a],b:GNm[b],ph:Math.random()}});
+nodes.forEach(n=>{n.r=n.g==="nota"?5+n.deg*.6:6+Math.min(n.deg,8)*.9});
+let gsel=null,ghov=null,gdrag=null,view=1,alpha=1;
+const gv=$("gv"),gx=gv.getContext("2d");
+$("glegend").innerHTML=[["sede","Sedes UTP"],["red","Red"],["comp","Cómputo"],["dato","Datos"],["seg","Seguridad"],["mon","Monitoreo"],["dr","DR (Pilot Light)"],["nota","Notas del informe"]].map(([k,l])=>`<i style="background:${GC[k]}"></i>${l}`).join("<br>");
+function setView(v){view=v;$("cv").style.display=v===1?"":"none";gv.style.display=v===2?"block":"none";$("mv").style.display=v===3?"block":"none";$("glegend").style.display=v===2?"block":"none";$("mlist").style.display=v===3?"block":"none";$("mhelp").style.display=v===3?"block":"none";if(v!==2)$("ginfo").style.display="none";else if(gsel)$("ginfo").style.display="block";["v1","v2","v3"].forEach((k,i)=>$(k).className=v===i+1?"act":"");alpha=1}
+$("v1").onclick=()=>setView(1);$("v2").onclick=()=>setView(2);$("v3").onclick=()=>setView(3);
+function nstate(n){const s=S;if(!s)return{c:GC[n.g],k:1,p:0};let c=GC[n.g],k=1,p=0;const down=!s.region_principal_ok,dr=s.region_servicio==="dr";
+ if(["ecsA","ecsB"].includes(n.id)){const az=n.id==="ecsA"?"A":"B",q=s.instancias.filter(i=>i.az===az&&i.region==="main"&&i.estado==="running").length;k=.85+q*.09;if(s.az[az]!=="ok"||down){c="#E24B4A";k=.8}else p=s.cpu>70?2:s.cpu/60}
+ if(n.id==="asg"){k=.85+s.n_inst*.07;p=s.n_inst>s.min_inst?2:0}
+ if(["alb","waf"].includes(n.id)){if(down)c="#E24B4A";if(n.id==="waf"&&s.waf.ataque){c="#FF9900";p=3}}
+ if(n.id==="rdsP"){if(down)c="#E24B4A";else if(s.db.estado==="failover"){c="#FF9900";p=3}}
+ if(n.id==="rdsS"&&down)c="#E24B4A";if(n.id==="s3"&&down)c="#E24B4A";
+ if(n.id==="route53"&&dr){c="#3DDC97";p=2}
+ if(["drdb","drs3","drecs"].includes(n.id)){c=dr?"#3DDC97":"#FF9900";p=dr?2:s.dr.fase==="activando"?3:0;if(n.id==="drecs"&&dr)k=1.25}
+ if(n.id==="cw"&&(s.cpu>70||s.errores>=1)){c="#FF9900";p=3}
+ if(n.g==="sede"&&s.red){const m={sPT:"pt",sAR:"ar",sJU:"jul",sPA:"pac",sHV:"hv"}[n.id],x=s.red.sedes.find(q=>q.id===m);if(x){c=x.estado==="down"?"#E24B4A":x.calidad>=85?"#3DDC97":x.calidad>=60?"#FF9900":"#E24B4A";k=.9+Math.min(.5,x.usuarios/3000);p=x.calidad<85?2:0}}
+ if((n.id==="isp1"||n.id==="isp2")&&s.red){const w=s.red.wan,st=n.id==="isp1"?w.isp1:w.isp2;if(st==="down"){c="#E24B4A";p=3}else if(n.id==="isp2"&&w.activo==="2"){c="#FF9900";p=2;k=1.4}}
+ return{c,k,p}}
+function gstep(){const W=1060,H=600;for(let i=0;i<nodes.length;i++){const a=nodes[i];for(let j=i+1;j<nodes.length;j++){const b=nodes[j];let dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01,d=Math.sqrt(d2),f=11000/d2*alpha;dx/=d;dy/=d;a.vx+=dx*f;a.vy+=dy*f;b.vx-=dx*f;b.vy-=dy*f}
+  a.vx+=(W/2-a.x)*.0016*alpha;a.vy+=(H/2-a.y)*.0016*alpha}
+ links.forEach(l=>{const dx=l.b.x-l.a.x,dy=l.b.y-l.a.y,d=Math.sqrt(dx*dx+dy*dy)+.01,f=(d-120)*.02*alpha;l.a.vx+=dx/d*f;l.a.vy+=dy/d*f;l.b.vx-=dx/d*f;l.b.vy-=dy/d*f});
+ nodes.forEach(n=>{if(n===gdrag)return;n.vx*=.82;n.vy*=.82;n.x=Math.max(30,Math.min(W-30,n.x+n.vx));n.y=Math.max(30,Math.min(H-30,n.y+n.vy))});alpha=Math.max(.04,alpha*.992)}
+function gdraw(t){if(view!==2){requestAnimationFrame(gdraw);return}gstep();const W=1060,H=600;gx.clearRect(0,0,W,H);
+ const nb=new Set();if(ghov||gsel){const f=ghov||gsel;nb.add(f);links.forEach(l=>{if(l.a===f)nb.add(l.b);if(l.b===f)nb.add(l.a)})}
+ const rate=S?Math.min(1.6,.3+S.usuarios/2500):.4;
+ links.forEach(l=>{const hot=(ghov||gsel)&&(l.a===(ghov||gsel)||l.b===(ghov||gsel)),dim=(ghov||gsel)&&!hot;
+  gx.strokeStyle=hot?"rgba(255,255,255,.85)":dim?"rgba(34,184,207,.08)":"rgba(34,184,207,.32)";gx.lineWidth=hot?1.8:1;gx.beginPath();gx.moveTo(l.a.x,l.a.y);gx.lineTo(l.b.x,l.b.y);gx.stroke();
+  if(l.a.g!=="nota"&&l.b.g!=="nota"&&!dim){l.ph=(l.ph+.006*rate)%1;const x=l.a.x+(l.b.x-l.a.x)*l.ph,y=l.a.y+(l.b.y-l.a.y)*l.ph;gx.fillStyle=nstate(l.a).c;gx.shadowColor=gx.fillStyle;gx.shadowBlur=8;gx.beginPath();gx.arc(x,y,2.2,0,7);gx.fill();gx.shadowBlur=0}});
+ nodes.forEach(n=>{const st=nstate(n),dim=(ghov||gsel)&&!nb.has(n),r=n.r*st.k,pulse=st.p?1+Math.sin(t/(260-st.p*50)+n.x)*.12*st.p:1;
+  gx.globalAlpha=dim?.22:1;const gr=gx.createRadialGradient(n.x,n.y,0,n.x,n.y,r*3.2*pulse);gr.addColorStop(0,st.c+"66");gr.addColorStop(1,st.c+"00");gx.fillStyle=gr;gx.beginPath();gx.arc(n.x,n.y,r*3.2*pulse,0,7);gx.fill();
+  gx.fillStyle=n===gsel?"#fff":st.c;gx.strokeStyle="#06142a";gx.lineWidth=2;gx.beginPath();gx.arc(n.x,n.y,r*pulse,0,7);gx.fill();gx.stroke();
+  gx.fillStyle="#E8F0F8";gx.font=(n.g==="nota"?"10px":"600 11.5px")+" Segoe UI";gx.textAlign="center";gx.fillText(n.lb,n.x,n.y+r*pulse+14);
+  if(n.id==="ecsA"||n.id==="ecsB"){const az=n.id==="ecsA"?"A":"B";gx.fillStyle="#8FA6BF";gx.font="10px Consolas";gx.fillText(S?S.instancias.filter(i=>i.az===az&&i.region==="main"&&i.estado==="running").length+" inst.":"",n.x,n.y+r*pulse+26)}
+  gx.globalAlpha=1;gx.textAlign="left"});
+ gx.fillStyle="#22B8CF";gx.font="11px Segoe UI";gx.fillText("GRAFO DE CONOCIMIENTO · "+nodes.length+" nodos · "+links.length+" enlaces · arrastra, haz clic o pasa el cursor",16,22);
+ requestAnimationFrame(gdraw)}
+requestAnimationFrame(gdraw);
+function gpos(e){const r=gv.getBoundingClientRect();return[(e.clientX-r.left)*1060/r.width,(e.clientY-r.top)*600/r.height]}
+function gpick(x,y){let b=null,bd=1e9;nodes.forEach(n=>{const d=Math.hypot(n.x-x,n.y-y);if(d<n.r*1.6+8&&d<bd){b=n;bd=d}});return b}
+gv.onmousemove=e=>{const[x,y]=gpos(e);if(gdrag){gdrag.x=x;gdrag.y=y;alpha=Math.max(alpha,.35)}else{ghov=gpick(x,y);gv.style.cursor=ghov?"pointer":"grab"}};
+gv.onmousedown=e=>{const[x,y]=gpos(e);gdrag=gpick(x,y);if(gdrag){gsel=gdrag;showInfo(gdrag)}else{gsel=null;$("ginfo").style.display="none"}};
+window.onmouseup=()=>gdrag=null;gv.onmouseleave=()=>ghov=null;
+function sedeLive(n){if(!S||!S.red)return"";const m={sPT:"pt",sAR:"ar",sJU:"jul",sPA:"pac",sHV:"hv"}[n.id],x=S.red.sedes.find(q=>q.id===m);return x?`<div style="margin-top:4px;color:#bfe9f1">Señal ${x.calidad} % · ${x.usuarios} usuarios · ${x.mbps} Mbps · ${x.rtt==null?"sin servicio en la nube":x.rtt+" ms a la nube"}${x.reruta?" · reruteado por "+x.reruta:""}</div>`:""}
+function showInfo(n){const vec=[];links.forEach(l=>{if(l.a===n)vec.push(l.b.lb);if(l.b===n)vec.push(l.a.lb)});
+ $("ginfo").innerHTML=`<b>${n.lb}</b><div style="margin:4px 0">${n.d}</div>${n.cap?`<span class="tg">📖 ${n.cap}</span>`:""}${n.al?`<span class="tg">👤 ${n.al}</span>`:""}${n.g==="sede"?sedeLive(n):""}<div style="margin-top:6px;color:#8FA6BF">Enlaces: ${vec.join(" · ")}</div>`;$("ginfo").style.display="block"}
+
+/* ================= ATLAS ================= */
+let lastIa=0,voz=false;const am=$("amsgs");
+function say(txt,tipo,hablar){const d=document.createElement("div");d.className=tipo||"";am.appendChild(d);let i=0;const len=txt.length,step=Math.max(1,Math.round(len/70));
+ const iv=setInterval(()=>{i+=step;d.textContent=(tipo==="yo"?"":"▸ ")+txt.slice(0,i);am.scrollTop=am.scrollHeight;if(i>=len)clearInterval(iv)},18);
+ while(am.children.length>40)am.removeChild(am.firstChild);
+ if(hablar&&$("voz").checked&&window.speechSynthesis){const u=new SpeechSynthesisUtterance(txt);u.lang="es-ES";u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}}
+window.onState=s=>{(s.ia||[]).forEach(m=>{if(m.id>lastIa){lastIa=m.id;say(m.texto,m.tipo,true)}});reactorState=s.errores>=1||!s.region_principal_ok?2:s.cpu>70?1:0;orbLoad=Math.min(1,s.cpu/100)};
+$("aform").onsubmit=async e=>{e.preventDefault();const q=$("aq").value.trim();if(!q)return;$("aq").value="";say(q,"yo");
+ try{const r=await fetch("/api/ask",{method:"POST",body:JSON.stringify({q})});const j=await r.json();say(j.respuesta,"ok",true)}catch(x){say("Sin conexión con el servidor local.","crit")}};
+["estado","¿Cómo funciona Pilot Light?","¿Qué hace el WAF?","¿Cuánto ahorramos?","¿Qué es el protocolo de matrícula?","¿Quiénes hicieron el proyecto?"].forEach(q=>{const b=document.createElement("button");b.textContent=q;b.onclick=()=>{$("aq").value=q;$("aform").requestSubmit()};$("chips").appendChild(b)});
+
+/* ================= Reactor / orbe ================= */
+let reactorState=0,orbLoad=.3;
+function arc(c,W,t,col,load){const g=c.getContext("2d"),cx=W/2,r=W/2-4;g.clearRect(0,0,W,W);g.shadowColor=col;g.shadowBlur=12;g.strokeStyle=col;g.lineWidth=2;
+ g.beginPath();g.arc(cx,cx,r,0,7);g.stroke();g.lineWidth=1.5;g.setLineDash([6,5]);g.beginPath();g.arc(cx,cx,r*.8,t/900,t/900+6.283);g.stroke();g.setLineDash([]);
+ g.lineWidth=3;for(let i=0;i<3;i++){g.beginPath();g.arc(cx,cx,r*.62,t/500+i*2.094,t/500+i*2.094+1.2);g.stroke()}
+ g.lineWidth=1;g.beginPath();g.arc(cx,cx,r*.45,-t/700,-t/700+4.2);g.stroke();
+ const gr=g.createRadialGradient(cx,cx,0,cx,cx,r*.38);gr.addColorStop(0,"#fff");gr.addColorStop(.4,col);gr.addColorStop(1,col+"00");g.fillStyle=gr;g.globalAlpha=.6+.4*Math.sin(t/(300-load*200));g.beginPath();g.arc(cx,cx,r*.38,0,7);g.fill();g.globalAlpha=1;g.shadowBlur=0}
+function anim(t){const col=["#22B8CF","#FF9900","#E24B4A"][reactorState];arc($("reactor"),92,t,col,orbLoad);arc($("orb"),148,t,col,orbLoad);requestAnimationFrame(anim)}requestAnimationFrame(anim);
+
+/* ================= Arranque ================= */
+(function(){const bc=$("bootc");let t0=performance.now(),alive=true;(function f(t){if(!alive)return;arc(bc,440,t,"#22B8CF",.3);requestAnimationFrame(f)})(t0);
+ const L=["> Inicializando núcleo de simulación ........ OK","> Montando VPC 10.20.0.0/16 ................... OK","> Enlazando zonas A y B · ALB · ECS · RDS ..... OK","> Conectando regiones sa-east-1 ⇄ us-east-1 .. OK","> Cargando grafo de conocimiento ................ OK","> ATLAS en línea. Bienvenido."];
+ let i=0;const iv=setInterval(()=>{$("bootp").textContent+=(i?"\n":"")+L[i++];if(i>=L.length){clearInterval(iv);setTimeout(()=>{$("boot").style.opacity=0;setTimeout(()=>{$("boot").remove();alive=false},850)},700)}},330)})();
+</script>
+
+<script>
+/* ================= MAPA 3D · SEDES UTP (esquema ilustrativo, no a escala) ================= */
+const mv=$("mv"),mx=mv.getContext("2d");
+const SD={pt:{x:0,z:0,w:120,d:96,nm:"UTP Petit Thouars",main:1},ar:{x:-310,z:-20,w:84,d:74,nm:"UTP Arequipa"},jul:{x:300,z:30,w:84,d:74,nm:"UTP 28 de Julio"},
+ pac:{x:210,z:-270,w:84,d:74,nm:"UTP Pacífico"},hv:{x:-215,z:-270,w:84,d:74,nm:"UTP Hernán Velarde"}};
+Object.values(SD).forEach(b=>b.h=60);
+const TW={isp1:{x:-140,z:320,nm:"ISP 1"},isp2:{x:140,z:320,nm:"ISP 2"}};
+const CL={aws:{x:0,y:300,z:800},us:{x:560,y:320,z:980}};
+const cam={yaw:.45,pitch:.66,zoom:1,auto:true};let msel=null,mdrag=null;
+const rgba=(h,a)=>{const n=parseInt(h.slice(1),16);return`rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+function P(x,y,z){const c=Math.cos(cam.yaw),s=Math.sin(cam.yaw),x1=x*c-z*s,z1=x*s+z*c,ca=Math.cos(cam.pitch),sa=Math.sin(cam.pitch),yc=y*ca+z1*sa,zc=-y*sa+z1*ca,sc=700*cam.zoom/(1250+zc);return[480+x1*sc,330-(yc-130)*sc,zc,sc]}
+const qcol=(q,e)=>e==="down"?"#E24B4A":q>=85?"#3DDC97":q>=60?"#FF9900":"#E24B4A";
+function mpoly(pts,fill,stroke,lw){mx.beginPath();pts.forEach((p,i)=>i?mx.lineTo(p[0],p[1]):mx.moveTo(p[0],p[1]));mx.closePath();if(fill){mx.fillStyle=fill;mx.fill()}if(stroke){mx.strokeStyle=stroke;mx.lineWidth=lw||1;mx.stroke()}}
+function mbox(b,col){const hw=b.w/2,hd=b.d/2,h=b.h,C=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,c])=>[b.x+a*hw,b.z+c*hd]);
+ const pts=[];C.forEach(([x,z])=>pts.push(P(x,0,z)));C.forEach(([x,z])=>pts.push(P(x,h,z)));
+ const F=[[0,1,2,3],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]].map(f=>({f,d:f.reduce((a,i)=>a+pts[i][2],0)/4,top:f[0]===4})).sort((a,b)=>b.d-a.d);
+ mx.shadowColor=col;mx.shadowBlur=12;F.forEach(o=>mpoly(o.f.map(i=>pts[i]),rgba(col,o.top?.34:.13),rgba(col,.95),1.4));mx.shadowBlur=0}
+function arcPts(a,b,lift,n){const o=[];for(let i=0;i<=n;i++){const t=i/n;o.push(P(a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t+Math.sin(Math.PI*t)*lift,a[2]+(b[2]-a[2])*t))}return o}
+function mline(pts,col,lw,dash,glow){mx.beginPath();pts.forEach((p,i)=>i?mx.lineTo(p[0],p[1]):mx.moveTo(p[0],p[1]));mx.setLineDash(dash||[]);mx.strokeStyle=col;mx.lineWidth=lw;mx.shadowColor=col;mx.shadowBlur=glow||0;mx.stroke();mx.shadowBlur=0;mx.setLineDash([])}
+function pdot(pts,t,col,r){const i=Math.min(pts.length-1,Math.floor(t*(pts.length-1))),p=pts[i];mx.fillStyle=col;mx.shadowColor=col;mx.shadowBlur=8;mx.beginPath();mx.arc(p[0],p[1],r,0,7);mx.fill();mx.shadowBlur=0}
+function mlabel(txt,x,y,col,sz,al){mx.font="600 "+sz+"px Segoe UI";mx.textAlign=al||"center";mx.fillStyle="rgba(4,10,22,.75)";const w=mx.measureText(txt).width;mx.fillRect(x-(al==="left"?3:w/2+3),y-sz,w+6,sz+5);mx.fillStyle=col;mx.fillText(txt,x,y);mx.textAlign="left"}
+function bars(x,y,q,col){for(let i=0;i<4;i++){mx.fillStyle=q>=(i+1)*24?col:"#24456E";mx.fillRect(x+i*5,y-3-i*3,4,3+i*3)}}
+let t0m=0;
+function mdraw(t){if(view!==3){requestAnimationFrame(mdraw);return}
+ if(cam.auto&&!mdrag)cam.yaw+=.0016;const R=S&&S.red;mx.clearRect(0,0,1060,600);
+ // suelo
+ for(let i=-6;i<=6;i++){mline([P(i*100,0,-420),P(i*100,0,420)],"rgba(34,184,207,.13)",1);mline([P(-640,0,i*70),P(640,0,i*70)],"rgba(34,184,207,.13)",1)}
+ mline([P(-640,0,-420),P(640,0,-420),P(640,0,420),P(-640,0,420),P(-640,0,-420)],"rgba(34,184,207,.45)",1.5);
+ if(!R){mlabel("Esperando telemetría…",530,300,"#8FA6BF",14);requestAnimationFrame(mdraw);return}
+ const by={};R.sedes.forEach(x=>by[x.id]=x);const sd=Object.entries(SD);
+ // anillos de señal
+ sd.forEach(([id,b])=>{const x=by[id],col=qcol(x.calidad,x.estado);if(x.estado==="down")return;for(let k=0;k<3;k++){const ph=((t/2200)+k/3)%1,r=50+ph*(120+x.calidad*1.4),pts=[];for(let a=0;a<=36;a++){const an=a/36*6.283;pts.push(P(b.x+Math.cos(an)*r,1,b.z+Math.sin(an)*r))}
+  mline(pts,rgba(col,(1-ph)*.55*(x.calidad/100)),1.6)}});
+ // enlaces entre edificios (arcos)
+ R.enlaces.forEach(e=>{const A=SD[e.a],B=SD[e.b],a=[A.x,A.h+8,A.z],b=[B.x,B.h+8,B.z],pts=arcPts(a,b,70,28),down=e.estado==="down",anillo=(e.a+e.b==="arjul"||e.a+e.b==="pachv"),res=anillo&&e.mbps>0;
+  const col=down?"#E24B4A":res?"#FF9900":e.mbps/e.cap>.5?"#FFC933":"#22B8CF";
+  if(down){mline(pts,col,2,[6,6],10);const m=pts[14];mlabel("✕ fibra cortada",m[0],m[1]-6,"#ff7b7a",11)}
+  else if(anillo&&!res)mline(pts,"rgba(143,166,191,.35)",1,[4,6]);
+  else{mline(pts,col,1.6+Math.min(3,e.mbps/150),null,10);const sp=.00012+e.mbps/1e7;for(let k=0;k<4;k++)pdot(pts,((t*sp*1000+k/4)%1),col,2.3)}
+  if(!down&&(!anillo||res)){const m=pts[14];mx.font="10px Consolas";mx.fillStyle=col;mx.textAlign="center";mx.fillText(e.mbps.toFixed(0)+" Mbps · "+e.lat+" ms",m[0],m[1]-8);mx.textAlign="left"}});
+ // torres ISP, nube y WAN
+ const w=R.wan,pt=SD.pt;
+ Object.entries(TW).forEach(([id,o])=>{const st=id==="isp1"?w.isp1:w.isp2,act=w.activo===(id==="isp1"?"1":"2"),col=st==="down"?"#E24B4A":act?(id==="isp2"?"#FF9900":"#22B8CF"):"#6f86a1",top=[o.x,110,o.z];
+  mline([P(o.x,0,o.z),P(...top)],col,3,null,10);const tp=P(...top);mx.fillStyle=col;mx.shadowColor=col;mx.shadowBlur=14;mx.beginPath();mx.arc(tp[0],tp[1],6,0,7);mx.fill();mx.shadowBlur=0;
+  const pts=arcPts([pt.x,pt.h+8,pt.z],top,60,24);mline(pts,col,act&&st!=="down"?3:1.4,st==="down"?[6,6]:act?null:[4,6],act?12:0);
+  if(act&&st!=="down"){const u=(w.util||0)/100;for(let k=0;k<5;k++)pdot(pts,((t*.00045*(.5+u)+k/5)%1),col,2.6)}
+  const cap=id==="isp1"?w.isp1_cap:w.isp2_cap;mlabel(o.nm+" · "+cap+" Mbps"+(st==="down"?" · CAÍDO":act?" · "+Math.round(Math.min(150,w.total/cap*100))+" %":" · en espera"),tp[0],tp[1]-14,col,11.5)});
+ const main=R.cloud_rtt!=null&&S.region_servicio!=="dr"?"aws":null,aws=CL.aws,us=CL.us,dr=S.region_servicio==="dr",mdown=!S.region_principal_ok&&!dr;
+ const actIsp=w.activo?TW["isp"+w.activo]:null,awsP=[aws.x,aws.y,aws.z],usP=[us.x,us.y,us.z];
+ if(actIsp){const dest=dr?usP:awsP,col=mdown?"#E24B4A":dr?"#3DDC97":"#22B8CF",pts=arcPts([actIsp.x,110,actIsp.z],dest,dr?180:90,36);mline(pts,col,2.4,mdown?[8,8]:null,10);if(!mdown)for(let k=0;k<6;k++)pdot(pts,((t*.0002+k/6)%1),col,2.4);const m=pts[18];if(R.cloud_rtt!=null)mlabel("RTT "+Math.round(R.cloud_rtt)+" ms",m[0],m[1]-6,col,12)}
+ if(R.vpn==="ok"&&!mdown&&!dr){const pts=arcPts([pt.x-20,pt.h+8,pt.z],awsP,230,36);mline(pts,"rgba(178,141,255,.85)",1.4,[5,5],6);const m=pts[20];mlabel("VPN IPSec · 10.20.4.0/24",m[0]-70,m[1],"#B28DFF",10.5)}
+ [["aws",aws,"AWS · São Paulo (sa-east-1)",mdown?"#E24B4A":dr?"#6f86a1":"#FF9900",1],["us",us,"AWS · N. Virginia (us-east-1)",dr?"#3DDC97":"#6f86a1",.8]].forEach(([k,o,nm,col,sz])=>{const p=P(o.x,o.y,o.z),r=26*sz*p[3]*1.9;mx.shadowColor=col;mx.shadowBlur=22;mx.beginPath();for(let i=0;i<6;i++){const a=i/6*6.283+.5;mx.lineTo(p[0]+Math.cos(a)*r,p[1]+Math.sin(a)*r)}mx.closePath();mx.fillStyle=rgba(col,.22);mx.fill();mx.strokeStyle=col;mx.lineWidth=2;mx.stroke();mx.shadowBlur=0;
+  mx.fillStyle="#fff";mx.font="700 "+Math.round(12*sz+p[3]*6)+"px Segoe UI";mx.textAlign="center";mx.fillText("AWS",p[0],p[1]+4);mx.textAlign="left";mlabel(nm+(k==="us"&&!dr?" · Pilot Light":""),p[0],p[1]+r+16,col,11.5)});
+ // edificios (de lejos a cerca)
+ sd.map(([id,b])=>({id,b,z:P(b.x,0,b.z)[2]})).sort((a,c)=>c.z-a.z).forEach(({id,b})=>{const x=by[id],col=qcol(x.calidad,x.estado),th=(b.main?90:52)+Math.min(80,x.usuarios/22);b.h+=(th-b.h)*.08;mbox(b,msel===id?"#ffffff":col);
+  const top=P(b.x,b.h,b.z),ant=P(b.x,b.h+26,b.z);mline([top,ant],col,2,null,8);mx.fillStyle=col;mx.beginPath();mx.arc(ant[0],ant[1],3.2+Math.sin(t/180)*1,0,7);mx.fill();
+  mlabel(b.nm+(b.main?" ★":""),ant[0],ant[1]-18,"#E8F0F8",12.5);mx.font="10.5px Segoe UI";mx.fillStyle=col;mx.textAlign="center";mx.fillText(x.estado==="down"?"SIN ENLACE":"señal "+x.calidad+" % · "+(x.rtt==null?"sin servicio":Math.round(x.rtt)+" ms"),ant[0],ant[1]-4);mx.textAlign="left";bars(ant[0]-10,ant[1]+14,x.calidad,col)});
+ mx.fillStyle="#22B8CF";mx.font="11px Segoe UI";mx.fillText("MAPA 3D · red del campus Lima Centro y salida a la nube — esquema ilustrativo, no a escala",16,22);
+ requestAnimationFrame(mdraw)}
+requestAnimationFrame(mdraw);
+mv.onmousedown=e=>{mdrag={x:e.clientX,y:e.clientY,m:0}};
+window.addEventListener("mousemove",e=>{if(!mdrag)return;const dx=e.clientX-mdrag.x,dy=e.clientY-mdrag.y;mdrag.m+=Math.abs(dx)+Math.abs(dy);cam.yaw+=dx*.006;cam.pitch=Math.max(.15,Math.min(1.25,cam.pitch+dy*.004));mdrag.x=e.clientX;mdrag.y=e.clientY});
+window.addEventListener("mouseup",e=>{if(mdrag&&mdrag.m<5&&view===3){const r=mv.getBoundingClientRect(),x=(e.clientX-r.left)*1060/r.width,y=(e.clientY-r.top)*600/r.height;let best=null,bd=70;Object.entries(SD).forEach(([id,b])=>{const p=P(b.x,b.h/2,b.z),d=Math.hypot(p[0]-x,p[1]-y);if(d<bd){bd=d;best=id}});msel=best;mlistUpdate()}mdrag=null});
+mv.onwheel=e=>{e.preventDefault();cam.zoom=Math.max(.6,Math.min(1.9,cam.zoom*(e.deltaY<0?1.08:.93)))};
+mv.ondblclick=()=>{cam.yaw=.45;cam.pitch=.66;cam.zoom=1;msel=null};
+$("mauto").onchange=e=>cam.auto=e.target.checked;
+function mlistUpdate(){const R=S&&S.red;if(!R)return;const w=R.wan;
+ $("mlist").innerHTML=`<div class="t">SEÑAL POR SEDE · LIMA CENTRO</div>`+R.sedes.map(x=>{const c=qcol(x.calidad,x.estado);return`<div class="r" data-id="${x.id}" style="${msel===x.id?"background:rgba(34,184,207,.18)":""}"><span>${x.id==="pt"?"★ ":""}${x.nombre.replace("UTP ","")}</span><span style="color:${c};font-family:Consolas">${x.estado==="down"?"SIN ENLACE":x.calidad+" %"}</span><span style="font-family:Consolas;color:#8FA6BF">${x.rtt==null?"—":Math.round(x.rtt)+" ms"}</span><span class="bars">${[0,1,2,3].map(i=>`<i style="height:${4+i*3}px;background:${x.calidad>=(i+1)*24&&x.estado!=="down"?c:"#24456E"}"></i>`).join("")}<span style="font-size:10px;color:#8FA6BF;margin-left:4px">${x.mbps} Mbps${x.reruta?" · vía "+x.reruta:""}</span></span></div>`}).join("")
+ +`<div style="margin-top:6px;color:#bfe9f1">WAN: ${w.activo?"ISP "+w.activo+" activo ("+w.total+" de "+w.cap+" Mbps · "+Math.round(w.total/w.cap*100)+" %)":"<b style='color:#ff7b7a'>sin salida (conmutando)</b>"}</div><div style="color:#8FA6BF;margin-top:2px">Nube: ${R.cloud_rtt==null?"sin servicio":Math.round(R.cloud_rtt)+" ms · "+(S.region_servicio==="dr"?"us-east-1":"sa-east-1")}${R.vpn==="ok"?" · VPN activa":" · VPN caída"}</div>`;
+ $("mlist").querySelectorAll(".r").forEach(r=>r.onclick=()=>{msel=r.dataset.id;mlistUpdate()})}
+const _os=window.onState;window.onState=s=>{_os&&_os(s);if(view===3)mlistUpdate()};
+</script>
+</body></html>
